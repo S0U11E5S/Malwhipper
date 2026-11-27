@@ -25,10 +25,10 @@ private slots:
 
 private:
     Ui::MainWindow *ui;
-    struct cl_engine *m_engine = nullptr; // движок ClamAV
+    struct cl_engine *m_engine = nullptr;
 
-    bool initClamAV();          // инициализация движка и загрузка баз
-    void scanFile(const QString &filePath); // сам процесс сканирования
+    bool initClamAV();
+    void scanFile(const QString &filePath);
     void log(const QString &message);
 };
 #endif // MAINWINDOW_H

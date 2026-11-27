@@ -10,7 +10,6 @@ public:
     explicit DropArea(QWidget *parent = nullptr);
 
 signals:
-    // Испускается, когда пользователь бросил файл
     void fileDropped(const QString &filePath);
 
 protected:
