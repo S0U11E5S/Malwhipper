@@ -65,8 +65,6 @@ void MainWindow::scanFile(const QString &filePath)
     unsigned long int scanned = 0;
     QString nativePath = QDir::toNativeSeparators(filePath);
     QByteArray encodedPath = QFile::encodeName(nativePath);
-    qDebug() << "Scanning path:" << filePath;
-    qDebug() << "Encoded path:" << QFile::encodeName(filePath);
     int ret = cl_scanfile(encodedPath.constData(), &virname, &scanned, m_engine, &options);
 
     switch (ret)
