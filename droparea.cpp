@@ -13,7 +13,7 @@ DropArea::DropArea(QWidget *parent) : QFrame(parent) {
     setMinimumHeight(150);
 
     auto *layout = new QVBoxLayout(this);
-    auto *label = new QLabel("Перетащите файл сюда\nили нажмите «Выбрать файл»", this);
+    auto *label = new QLabel("Перетащите файл/папку/архив\nсюда или нажмите\n«Выбрать файл»", this);
     label->setAlignment(Qt::AlignCenter);
     label->setStyleSheet("color: #888; font-size: 14px;");
     layout->addWidget(label);
@@ -45,19 +45,15 @@ void DropArea::dragLeaveEvent(QDragLeaveEvent *event) {
 
 void DropArea::dropEvent(QDropEvent *event) {
     setHighlighted(false);
-    if (!event->mimeData()->hasUrls()) {
-        event->ignore();
-        return;
-    }
+    if (!event->mimeData()->hasUrls()) return;
 
     const auto urls = event->mimeData()->urls();
-    if (urls.isEmpty()) {
-        event->ignore();
-        return;
-    }
+    if (urls.isEmpty()) return;
 
     const QString path = urls.first().toLocalFile();
     QFileInfo fi(path);
+
+    if (!fi.exists()) { event->ignore(); return; }
 
     event->acceptProposedAction();
     emit fileDropped(fi.absoluteFilePath());
