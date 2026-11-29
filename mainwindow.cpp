@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
+#include "optimusscan.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -9,153 +10,132 @@ MainWindow::MainWindow(QWidget *parent)
 
     ui->progressBar->setValue(0);
     ui->progressBar->setVisible(false);
+    ui->btnStop->setVisible(false);
 
-    if (!initClamAV()) { log("Не удалось инициализировать ClamAV. Проверьте наличие баз."); }
-    else { log("ClamAV готов к работе."); }
+    m_scannerThread = new QThread(this);
+    m_scanManager = new OptimusScan();
 
-    connect(ui->dropArea, &DropArea::fileDropped, this, &MainWindow::onFileDropped);
-    connect(ui->btnSelectFile, &QPushButton::clicked, this, &MainWindow::onSelectFileClicked);
+    connect(m_scanManager, &OptimusScan::progressChanged, this, &MainWindow::onWorkerProgress);
+    connect(m_scanManager, &OptimusScan::logMsg, this, &MainWindow::onWorkerLog);
+    connect(m_scanManager, &OptimusScan::finished, this, &MainWindow::onWorkerFinished);
+
+    m_scanManager->initialize();
+    m_scanManager->moveToThread(m_scannerThread);
+    connect(m_scannerThread, &QThread::finished, m_scanManager, &QObject::deleteLater);
+    m_scannerThread->start();
+
+    connect(ui->dropArea, &DropArea::fileDropped, this, &MainWindow::filedrop);
 }
 
 MainWindow::~MainWindow()
 {
-    if (m_engine) { cl_engine_free(m_engine); }
+    if (m_scannerThread) {
+        m_scannerThread->quit();
+        m_scannerThread->wait();
+    }
+    QThreadPool::globalInstance()->waitForDone();
     delete ui;
 }
 
-bool MainWindow::initClamAV()
+void MainWindow::startWorker(const QStringList &paths, bool isSystemScan)
 {
-    if (cl_init(CL_INIT_DEFAULT) != CL_SUCCESS) { return false; }
-    m_engine = cl_engine_new();
-    if (!m_engine) { return false; }
-
-    const char *dbPath = "database";
-    unsigned int sigs = 0;
-    int ret = cl_load(dbPath, m_engine, &sigs, CL_DB_STDOPT);
-    if (ret != CL_SUCCESS) {
-        cl_engine_free(m_engine);
-        m_engine = nullptr;
-        return false;
-    }
-
-    ret = cl_engine_compile(m_engine);
-    if (ret != CL_SUCCESS) {
-        cl_engine_free(m_engine);
-        m_engine = nullptr;
-        return false;
-    }
-
-    log(QString("Загружено сигнатур: %1").arg(sigs));
-    return true;
+    if (m_isScanning) return;
+    theBrakes(false);
+    QMetaObject::invokeMethod(m_scanManager, "startScan", Qt::QueuedConnection, Q_ARG(QStringList, paths), Q_ARG(bool, isSystemScan));
 }
 
-void MainWindow::onFileDropped(const QString &filePath)
+void MainWindow::filedrop(const QString &filePath)
 {
-    scanPath(filePath);
+    startWorker({filePath}, false);
 }
 
-void MainWindow::onSelectFileClicked()
+void MainWindow::on_btnSelectFile_clicked()
 {
+    if (m_isScanning) return;
+    theBrakes(true);
+
     QMessageBox msgBox(this);
     msgBox.setWindowTitle("Выбор");
-    msgBox.setText("Что вы хотите просканировать?");
-    msgBox.setIcon(QMessageBox::Question);
-
+    QString msg = "<center>Что просканировать?</center>";
+    msgBox.setText(msg);
     QPushButton *btnFile = msgBox.addButton("Файл / Архив", QMessageBox::AcceptRole);
     QPushButton *btnDir = msgBox.addButton("Папку", QMessageBox::AcceptRole);
     msgBox.addButton("Отмена", QMessageBox::RejectRole);
-
     msgBox.exec();
 
     QString path;
     if (msgBox.clickedButton() == btnFile) { path = QFileDialog::getOpenFileName(this, "Выберите файл или архив"); }
     else if (msgBox.clickedButton() == btnDir) { path = QFileDialog::getExistingDirectory(this, "Выберите папку"); }
-    if (!path.isEmpty()) { scanPath(path); }
+    if (!path.isEmpty()) { startWorker({path}, false); }
+
+    theBrakes(false);
 }
 
-void MainWindow::scanPath(const QString &path)
+
+void MainWindow::on_btnScan_clicked()
 {
-    QFileInfo fi(path);
-    m_virusesFound = 0;
-    m_infectedFiles.clear();
-    ui->progressBar->setVisible(true);
+    if (m_isScanning) return;
+    theBrakes(true);
 
-    if (fi.isDir()) {
-        log(QString("Сканирование папки: %1").arg(path));
-        m_totalFiles = 0;
-        QDirIterator countIt(path, QDir::Files, QDirIterator::Subdirectories);
-        while (countIt.hasNext()) { countIt.next(); m_totalFiles++; }
-        if (m_totalFiles == 0) { log("В папке нет файлов для сканирования.", "#FF8C00"); return; }
+    if (QMessageBox::question(this, "Сканирование системы", "Проверить всю систему? Это может занять длительное время.",
+        QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
+    QStringList drives;
+    for (const QFileInfo &drive : QDir::drives()) { if (drive.isReadable()) drives.append(drive.absoluteFilePath()); }
+    startWorker(drives, true);
 
-        ui->progressBar->setMaximum(m_totalFiles);
-        ui->progressBar->setValue(0);
-        m_scannedFiles = 0;
-
-        QDirIterator it(path, QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            scanFile(it.next(), false);
-            m_scannedFiles++;
-            ui->progressBar->setValue(m_scannedFiles);
-            QApplication::processEvents();
-        }
-
-        if (m_virusesFound == 0) { log(QString("Папка чиста. Проверено файлов: %1.").arg(m_totalFiles), "#2E7D32"); }
-        else {  log(QString("ОБНАРУЖЕНО ВИРУСОВ: %1! Проверено файлов: %2.").arg(m_virusesFound).arg(m_totalFiles), "#C62828");
-                log("Список опасных файлов:", "#C62828");
-                for (const QString &infectedFile : m_infectedFiles) { log(QString("  - %1").arg(infectedFile), "#C62828"); }
-        }
-
-    } else if (fi.isFile()) {
-        ui->progressBar->setMaximum(1);
-        ui->progressBar->setValue(0);
-        scanFile(path, true);
-        ui->progressBar->setValue(1);
-        if (m_virusesFound > 0) { log("Файл заражен!", "#C62828"); }
-        else { log("Файл чист.", "#2E7D32"); }
-    } else { log(QString("Путь не найден: %1").arg(path), "#FF8C00"); }
-
-    ui->progressBar->setVisible(false);
+    theBrakes(false);
 }
 
-void MainWindow::scanFile(const QString &filePath, bool verbose)
+void MainWindow::onWorkerProgress(int current, int total)
 {
-    if (!m_engine) return;
-
-    log(QString("Сканирование: %1").arg(QFileInfo(filePath).fileName()));
-
-    struct cl_scan_options options;
-    memset(&options, 0, sizeof(struct cl_scan_options));
-    options.parse |= ~0;
-    options.general |= CL_SCAN_GENERAL_HEURISTICS;
-
-    const char *virname = nullptr;
-    unsigned long int scanned = 0;
-
-    QString nativePath = QDir::toNativeSeparators(filePath);
-    QByteArray encodedPath = QFile::encodeName(nativePath);
-
-    int ret = cl_scanfile(encodedPath.constData(), &virname, &scanned, m_engine, &options);
-    QString shortName = QFileInfo(filePath).fileName();
-    QString threatName = "";
-    QString reportEntry = "";
-
-    switch (ret) {
-    case CL_CLEAN: break;
-    case CL_VIRUS:
-        m_virusesFound++;
-        threatName = QString::fromUtf8(virname);
-        m_infectedFiles.append(reportEntry);
-        reportEntry = QString("%1 (Угроза: %2)").arg(shortName, threatName);
-        log(QString("ВИРУС: %1 [Файл: %2]").arg(threatName, shortName), "#C62828"); break;
-    default: log(QString("Ошибка сканирования (%1): %2").arg(shortName).arg(QString::fromUtf8(cl_strerror(ret))), "#FF8C00"); break;
+    if (total == 0) {
+        ui->progressBar->setRange(0, 0);
+    } else {
+        ui->progressBar->setRange(0, total);
+        ui->progressBar->setValue(current);
+        ui->progressBar->setFormat("%v из %m файлов (%p%)");
     }
 }
 
-void MainWindow::log(const QString &message, const QString &color)
+void MainWindow::onWorkerLog(const QString &message, const QString &color)
 {
     QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
     QString text = QString("[%1] %2").arg(timestamp, message);
     QString safeText = text.toHtmlEscaped();
-    if (!color.isEmpty()) { safeText = QString("<span style=\"color:%1; font-weight:bold;\">%2</span>").arg(color, safeText); }
+
+    if (!color.isEmpty()) {  safeText = QString("<span style=\"color:%1; font-weight:bold;\">%2</span>").arg(color, safeText); }
     ui->textLog->append(safeText);
 }
+
+void MainWindow::onWorkerFinished(int totalFiles, int virusesFound, const QStringList &infectedFiles)
+{
+    theBrakes(true);
+    ui->progressBar->setRange(0, 100);
+    ui->progressBar->setValue(100);
+
+    if (virusesFound == 0) { onWorkerLog(QString("Угроз не обнаружено! Проверено файлов: %1.").arg(totalFiles), "#2E7D32"); }
+    else {
+        onWorkerLog(QString("ОБНАРУЖЕНО ВИРУСОВ: %1! Проверено файлов: %2.").arg(virusesFound).arg(totalFiles), "#C62828");
+        onWorkerLog("Список опасных файлов:", "#C62828");
+        for (const QString &file : infectedFiles) { onWorkerLog(QString("  - %1").arg(file), "#C62828"); }
+    }
+}
+
+void MainWindow::theBrakes(bool stop)
+{
+    m_isScanning = !stop;
+    ui->progressBar->setVisible(!stop);
+    ui->btnScan->setEnabled(stop);
+    ui->btnSelectFile->setEnabled(stop);
+    ui->dropArea->setEnabled(stop);
+    ui->btnStop->setEnabled(!stop);
+    ui->btnStop->setVisible(!stop);
+}
+
+void MainWindow::on_btnStop_clicked()
+{
+    QMetaObject::invokeMethod(m_scanManager, "stopScan", Qt::QueuedConnection);
+    onWorkerLog("Запрос на остановку сканирования...", "#FF8C00");
+    ui->btnStop->setEnabled(false);
+}
+

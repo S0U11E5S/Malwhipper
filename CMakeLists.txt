@@ -20,10 +20,15 @@ set(PROJECT_SOURCES
         droparea.h droparea.cpp
 )
 
+if(WIN32)
+    set(PROJECT_SOURCES ${PROJECT_SOURCES} icon.rc)
+endif()
+
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(Malwhipper
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
+        optimusscan.h optimusscan.cpp
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET Malwhipper APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
