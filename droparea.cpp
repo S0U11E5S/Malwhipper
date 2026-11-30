@@ -21,7 +21,7 @@ DropArea::DropArea(QWidget *parent) : QFrame(parent) {
     setStyleSheet(  "DropArea { border: 2px dashed #aaa; border-radius: 8px; background: #fafafa; }" );
 }
 
-void DropArea::setHighlighted(bool on) {
+void DropArea::highlight(bool on) {
     if (on) { setStyleSheet( "DropArea { border: 2px dashed #2a82da; border-radius: 8px; background: #eaf4ff; }" ); }
     else { setStyleSheet( "DropArea { border: 2px dashed #aaa; border-radius: 8px; background: #fafafa; }" ); }
 }
@@ -31,7 +31,7 @@ void DropArea::dragEnterEvent(QDragEnterEvent *event) {
         const auto urls = event->mimeData()->urls();
         if (!urls.isEmpty() && urls.first().isLocalFile()) {
             event->acceptProposedAction();
-            setHighlighted(true);
+            highlight(true);
             return;
         }
     }
@@ -39,12 +39,12 @@ void DropArea::dragEnterEvent(QDragEnterEvent *event) {
 }
 
 void DropArea::dragLeaveEvent(QDragLeaveEvent *event) {
-    setHighlighted(false);
+    highlight(false);
     event->accept();
 }
 
 void DropArea::dropEvent(QDropEvent *event) {
-    setHighlighted(false);
+    highlight(false);
     if (!event->mimeData()->hasUrls()) return;
 
     const auto urls = event->mimeData()->urls();

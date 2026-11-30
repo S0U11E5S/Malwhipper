@@ -18,7 +18,7 @@ protected:
     void dropEvent(QDropEvent *event) override;
 
 private:
-    void setHighlighted(bool on);
+    void highlight(bool on);
 };
 
 #endif // DROPAREA_H

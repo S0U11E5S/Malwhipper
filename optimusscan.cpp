@@ -6,11 +6,11 @@ OptimusScan::OptimusScan(QObject *parent)
 OptimusScan::~OptimusScan() {
     stopScan();
     QThreadPool::globalInstance()->waitForDone();
-    if (m_engine) { cl_engine_free(m_engine); }
+    if (engine) { cl_engine_free(engine); }
 }
 
 void OptimusScan::initialize() {
-    if (m_engine) return;
+    if (engine) return;
     if (!initClamAV()) { emit logMsg("Не удалось инициализировать ClamAV.", "#C62828"); }
     else { return; }
 }
@@ -21,21 +21,21 @@ bool OptimusScan::initClamAV()
         emit logMsg("Ошибка cl_init", "#C62828");
         return false;
     }
-    m_engine = cl_engine_new();
-    if (!m_engine) {
+    engine = cl_engine_new();
+    if (!engine) {
         emit logMsg("Ошибка создания движка cl_engine_new", "#C62828");
         return false;
     }
 
     const char *dbDir = cl_retdbdir();
     unsigned int sigs = 0;
-    int ret = cl_load(dbDir, m_engine, &sigs, CL_DB_STDOPT);
+    int ret = cl_load(dbDir, engine, &sigs, CL_DB_STDOPT);
 
     if (ret != CL_SUCCESS) { emit logMsg(QString("Не удалось загрузить базы данных. Ошибка: %1").arg(QString::fromUtf8(cl_strerror(ret))), "#FF8C00"); }
-    if (cl_engine_compile(m_engine) != CL_SUCCESS) {
+    if (cl_engine_compile(engine) != CL_SUCCESS) {
         emit logMsg("Ошибка компиляции движка cl_engine_compile", "#C62828");
-        cl_engine_free(m_engine);
-        m_engine = nullptr;
+        cl_engine_free(engine);
+        engine = nullptr;
         return false;
     }
 
@@ -45,25 +45,21 @@ bool OptimusScan::initClamAV()
 
 void OptimusScan::startScan(const QStringList &paths, bool isSystemScan)
 {
-    if (m_isScanning) return;
-    m_isScanning = true;
-    m_stopRequested = false;
+    if (ongoingScan) return;
+    ongoingScan = true;
+    stopRequest = false;
     {
-        QMutexLocker locker(&m_mutex);
-        m_totalFiles = 0;
-        m_scannedFiles = 0;
-        m_virusesFound = 0;
-        m_pendingTasks = 0;
-        m_infectedFiles.clear();
+        QMutexLocker locker(&mutex);
+        fileTotal = 0;
+        scannedF = 0;
+        virFound = 0;
+        pending = 0;
+        oddFiles.clear();
     }
 
     emit logMsg("Подсчет файлов...", "#FF8C00");
     emit progressChanged(0, 0);
-
-    static const QStringList excluded = {
-        "C:/Windows/WinSxS", "C:/Windows/System32", "C:/Windows/SysWOW64",
-        "C:/ProgramData/Microsoft", "/.git/", "/node_modules/", "/AppData/Local/Temp/"
-    };
+    static const QStringList excluded = { "C:/Windows/WinSxS", "C:/Windows/System32", "C:/Windows/SysWOW64", "C:/ProgramData/Microsoft", "/.git/", "/node_modules/", "/AppData/Local/Temp/" };
 
     auto isExcluded = [&](const QString &p) {
         for (const QString &ex : excluded) { if (p.contains(ex, Qt::CaseInsensitive)) return true; }
@@ -71,49 +67,46 @@ void OptimusScan::startScan(const QStringList &paths, bool isSystemScan)
     };
 
     for (const QString &path : paths) {
-        if (m_stopRequested) break;
+        if (stopRequest) break;
         QFileInfo fi(path);
         if (fi.isFile()) {
-            if (!isExcluded(path)) m_totalFiles++;
+            if (!isExcluded(path)) fileTotal++;
         } else if (fi.isDir()) {
             QDirIterator it(path, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
             while (it.hasNext()) {
-                if (m_stopRequested) break;
-                if (m_totalFiles % 5000 == 0) QCoreApplication::processEvents();
-                if (!isExcluded(it.next())) m_totalFiles++;
+                if (stopRequest) break;
+                if (fileTotal % 5000 == 0) QCoreApplication::processEvents();
+                if (!isExcluded(it.next())) fileTotal++;
             }
         }
     }
 
-    if (m_stopRequested) {
-        m_isScanning = false;
-        emit finished(m_scannedFiles, m_virusesFound, m_infectedFiles);
+    if (stopRequest) {
+        ongoingScan = false;
+        emit finished(scannedF, virFound, oddFiles);
         return;
     }
-    if (m_totalFiles == 0) {
+    if (fileTotal == 0) {
         emit logMsg("Не найдено файлов для сканирования.", "#FF8C00");
-        m_isScanning = false;
+        ongoingScan = false;
         emit finished(0, 0, QStringList());
         return;
     }
 
-    emit logMsg(QString("Найдено файлов: %1. Сканирование...").arg(m_totalFiles), "#2a82da");
-    emit progressChanged(0, m_totalFiles);
+    emit logMsg(QString("Найдено файлов: %1. Сканирование...").arg(fileTotal), "#2a82da");
+    emit progressChanged(0, fileTotal);
 
     for (const QString &path : paths) {
-        if (m_stopRequested) break;
+        if (stopRequest) break;
         QFileInfo fi(path);
-        if (fi.isFile()) {
-            if (!isExcluded(path)) submitFile(path);
-        } else if (fi.isDir()) {
+        if (fi.isFile()) { if (!isExcluded(path)) submitFile(path); }
+        else if (fi.isDir()) {
             QDirIterator it(path, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
             int submitted = 0;
             while (it.hasNext()) {
-                if (m_stopRequested) break;
+                if (stopRequest) break;
                 QString currentFile = it.next();
-                if (!isExcluded(currentFile)) {
-                    submitFile(currentFile);
-                }
+                if (!isExcluded(currentFile)) { submitFile(currentFile); }
                 if (++submitted % 5000 == 0) QCoreApplication::processEvents();
             }
         }
@@ -122,45 +115,45 @@ void OptimusScan::startScan(const QStringList &paths, bool isSystemScan)
 
 void OptimusScan::stopScan()
 {
-    m_stopRequested = true;
+    stopRequest = true;
 }
 
 void OptimusScan::submitFile(const QString &filePath)
 {
     {
-        QMutexLocker locker(&m_mutex);
-        m_pendingTasks++;
+        QMutexLocker locker(&mutex);
+        pending++;
     }
-    QThreadPool::globalInstance()->start(new ScanTask(filePath, m_engine, this));
+    QThreadPool::globalInstance()->start(new ScanTask(filePath, engine, this));
 }
 
-void OptimusScan::onTaskResult(const QString &filePath, int ret, const QString &virname)
+void OptimusScan::sequenceRes(const QString &filePath, int ret, const QString &virname)
 {
     {
-        QMutexLocker locker(&m_mutex);
-        m_pendingTasks--;
-        if (ret == -999) { locker.unlock(); checkCompletion(); return; }
-        m_scannedFiles++;
+        QMutexLocker locker(&mutex);
+        pending--;
+        if (ret == -999) { locker.unlock(); isDone(); return; }
+        scannedF++;
 
         if (ret == CL_VIRUS) {
-            m_virusesFound++;
+            virFound++;
             QString shortName = QFileInfo(filePath).fileName();
             QString reportEntry = QString("%1 (Угроза: %2)").arg(shortName, virname);
-            m_infectedFiles.append(reportEntry);
+            oddFiles.append(reportEntry);
             emit logMsg(QString("ВИРУС: %1 [Файл: %2]").arg(virname, shortName), "#C62828");
         }
     }
 
-    emit progressChanged(m_scannedFiles, m_totalFiles);
-    checkCompletion();
+    emit progressChanged(scannedF, fileTotal);
+    isDone();
 }
 
-void OptimusScan::checkCompletion()
+void OptimusScan::isDone()
 {
-    QMutexLocker locker(&m_mutex);
-    if (m_pendingTasks == 0 && m_isScanning) {
-        m_isScanning = false;
+    QMutexLocker locker(&mutex);
+    if (pending == 0 && ongoingScan) {
+        ongoingScan = false;
         locker.unlock();
-        emit finished(m_scannedFiles, m_virusesFound, m_infectedFiles);
+        emit finished(scannedF, virFound, oddFiles);
     }
 }

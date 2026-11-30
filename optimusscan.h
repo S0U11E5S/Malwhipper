@@ -23,12 +23,12 @@ public:
     ~OptimusScan();
 
     void initialize();
-    bool isStopRequested() const { return m_stopRequested.load(); }
+    bool isStopRequested() const { return stopRequest.load(); }
 
 public slots:
     void startScan(const QStringList &paths, bool isSystemScan);
     void stopScan();
-    void onTaskResult(const QString &filePath, int ret, const QString &virname);
+    void sequenceRes(const QString &filePath, int ret, const QString &virname);
 
 signals:
     void progressChanged(int current, int total);
@@ -36,33 +36,33 @@ signals:
     void finished(int totalFiles, int virusesFound, const QStringList &infectedFiles);
 
 private:
-    struct cl_engine *m_engine = nullptr;
+    struct cl_engine *engine = nullptr;
     bool initClamAV();
 
     void submitFile(const QString &filePath);
-    void checkCompletion();
+    void isDone();
 
-    QMutex m_mutex;
-    std::atomic<bool> m_stopRequested{false};
+    QMutex mutex;
+    std::atomic<bool> stopRequest{false};
 
-    int m_totalFiles = 0;
-    int m_scannedFiles = 0;
-    int m_virusesFound = 0;
-    int m_pendingTasks = 0;
-    QStringList m_infectedFiles;
-    bool m_isScanning = false;
+    int fileTotal = 0;
+    int scannedF = 0;
+    int virFound = 0;
+    int pending = 0;
+    QStringList oddFiles;
+    bool ongoingScan = false;
 };
 
 class ScanTask : public QRunnable
 {
 public:
     ScanTask(const QString &filePath, struct cl_engine *engine, OptimusScan *manager)
-        : m_filePath(filePath), m_engine(engine), m_manager(manager)
+        : pathF(filePath), engine(engine), manager(manager)
         { setAutoDelete(true); }
 
     void run() override {
-        if (m_manager->isStopRequested()) {
-            QMetaObject::invokeMethod(m_manager, "onTaskResult", Qt::QueuedConnection, Q_ARG(QString, ""), Q_ARG(int, -999), Q_ARG(QString, ""));
+        if (manager->isStopRequested()) {
+            QMetaObject::invokeMethod(manager, "sequenceRes", Qt::QueuedConnection, Q_ARG(QString, ""), Q_ARG(int, -999), Q_ARG(QString, ""));
             return;
         }
 
@@ -73,17 +73,17 @@ public:
 
         const char *virname = nullptr;
         unsigned long int scanned = 0;
-        QString nativePath = QDir::toNativeSeparators(m_filePath);
+        QString nativePath = QDir::toNativeSeparators(pathF);
         QByteArray encodedPath = QFile::encodeName(nativePath);
 
-        int ret = cl_scanfile(encodedPath.constData(), &virname, &scanned, m_engine, &options);
+        int ret = cl_scanfile(encodedPath.constData(), &virname, &scanned, engine, &options);
         QString vir = virname ? QString::fromUtf8(virname) : QString();
-        QMetaObject::invokeMethod(m_manager, "onTaskResult", Qt::QueuedConnection, Q_ARG(QString, m_filePath), Q_ARG(int, ret), Q_ARG(QString, vir));
+        QMetaObject::invokeMethod(manager, "sequenceRes", Qt::QueuedConnection, Q_ARG(QString, pathF), Q_ARG(int, ret), Q_ARG(QString, vir));
     }
 private:
-    QString m_filePath;
-    struct cl_engine *m_engine;
-    OptimusScan *m_manager;
+    QString pathF;
+    struct cl_engine *engine;
+    OptimusScan *manager;
 };
 
 #endif // OPTIMUSSCAN_H
