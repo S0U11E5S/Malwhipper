@@ -11,19 +11,19 @@ OptimusScan::~OptimusScan() {
 
 void OptimusScan::initialize() {
     if (engine) return;
-    if (!initClamAV()) { emit logMsg("Не удалось инициализировать ClamAV.", "#C62828"); }
+    if (!initClamAV()) { emit logMsg("Не удалось инициализировать ClamAV.", "#FF0000"); }
     else { return; }
 }
 
 bool OptimusScan::initClamAV()
 {
     if (cl_init(CL_INIT_DEFAULT) != CL_SUCCESS) {
-        emit logMsg("Ошибка cl_init", "#C62828");
+        emit logMsg("Ошибка cl_init", "#FF0000");
         return false;
     }
     engine = cl_engine_new();
     if (!engine) {
-        emit logMsg("Ошибка создания движка cl_engine_new", "#C62828");
+        emit logMsg("Ошибка создания движка cl_engine_new", "#FF0000");
         return false;
     }
 
@@ -33,13 +33,13 @@ bool OptimusScan::initClamAV()
 
     if (ret != CL_SUCCESS) { emit logMsg(QString("Не удалось загрузить базы данных. Ошибка: %1").arg(QString::fromUtf8(cl_strerror(ret))), "#FF8C00"); }
     if (cl_engine_compile(engine) != CL_SUCCESS) {
-        emit logMsg("Ошибка компиляции движка cl_engine_compile", "#C62828");
+        emit logMsg("Ошибка компиляции движка cl_engine_compile", "#FF0000");
         cl_engine_free(engine);
         engine = nullptr;
         return false;
     }
 
-    emit logMsg(QString("ClamAV: оффлайн сканирование готово к работе. Загружено сигнатур: %1").arg(sigs), "#2E7D32");
+    emit logMsg(QString("ClamAV: оффлайн сканирование готово к работе. Загружено сигнатур: %1").arg(sigs), "#7BD900");
     return true;
 }
 
@@ -59,7 +59,13 @@ void OptimusScan::startScan(const QStringList &paths, bool isSystemScan)
 
     emit logMsg("Подсчет файлов...", "#FF8C00");
     emit progressChanged(0, 0);
-    static const QStringList excluded = { "C:/Windows/WinSxS", "C:/Windows/System32", "C:/Windows/SysWOW64", "C:/ProgramData/Microsoft", "/.git/", "/node_modules/", "/AppData/Local/Temp/" };
+    static const QStringList excluded = {
+        #ifdef Q_OS_WIN
+            "C:/Windows/WinSxS", "C:/Windows/System32", "C:/Windows/SysWOW64", "C:/ProgramData/Microsoft", "/.git/", "/node_modules/", "/AppData/Local/Temp/",
+        #endif
+            "/proc", "/sys", "/dev", "/run", "/snap", "/.git/", "/node_modules/", "/AppData/Local/Temp/", "/tmp/"
+    };
+
 
     auto isExcluded = [&](const QString &p) {
         for (const QString &ex : excluded) { if (p.contains(ex, Qt::CaseInsensitive)) return true; }
@@ -93,7 +99,7 @@ void OptimusScan::startScan(const QStringList &paths, bool isSystemScan)
         return;
     }
 
-    emit logMsg(QString("Найдено файлов: %1. Сканирование...").arg(fileTotal), "#2a82da");
+    emit logMsg(QString("Найдено файлов: %1. Сканирование...").arg(fileTotal), "#00EAFF");
     emit progressChanged(0, fileTotal);
 
     for (const QString &path : paths) {
@@ -140,7 +146,7 @@ void OptimusScan::sequenceRes(const QString &filePath, int ret, const QString &v
             QString shortName = QFileInfo(filePath).fileName();
             QString reportEntry = QString("%1 (Угроза: %2)").arg(shortName, virname);
             oddFiles.append(reportEntry);
-            emit logMsg(QString("ВИРУС: %1 [Файл: %2]").arg(virname, shortName), "#C62828");
+            emit logMsg(QString("ВИРУС: %1 [Файл: %2]").arg(virname, shortName), "#FF0000");
         }
     }
 

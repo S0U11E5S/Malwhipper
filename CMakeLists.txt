@@ -52,9 +52,17 @@ target_link_libraries(Malwhipper PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_V
 target_include_directories(Malwhipper PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(Malwhipper PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/clamAV_dlls)
 
-target_include_directories(Malwhipper PRIVATE "C:/vcpkg/vcpkg/installed/x64-windows/include")
-target_link_directories(Malwhipper PRIVATE "C:/vcpkg/vcpkg/installed/x64-windows/lib")
-target_link_libraries(Malwhipper PRIVATE clamav)
+if(WIN32)
+    target_include_directories(Malwhipper PRIVATE "C:/vcpkg/vcpkg/installed/x64-windows/include")
+    target_link_directories(Malwhipper PRIVATE "C:/vcpkg/vcpkg/installed/x64-windows/lib")
+    target_link_libraries(Malwhipper PRIVATE clamav)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(CLAMAV REQUIRED clamav)
+    target_include_directories(Malwhipper PRIVATE ${CLAMAV_INCLUDE_DIRS})
+    target_link_directories(Malwhipper PRIVATE ${CLAMAV_LIBRARY_DIRS})
+    target_link_libraries(Malwhipper PRIVATE ${CLAMAV_LIBRARIES})
+endif()
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
 # If you are developing for iOS or macOS you should consider setting an
