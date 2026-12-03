@@ -3,143 +3,285 @@
  <class>MainWindow</class>
  <widget class="QMainWindow" name="MainWindow">
   <property name="geometry">
-   <rect><x>0</x><y>0</y><width>720</width><height>660</height></rect>
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>720</width>
+    <height>660</height>
+   </rect>
   </property>
   <property name="windowTitle">
    <string>Malwhipper</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="mainLayout">
-    <property name="spacing"><number>0</number></property>
-    <property name="leftMargin"><number>6</number></property>
-    <property name="topMargin"><number>6</number></property>
-    <property name="rightMargin"><number>6</number></property>
-    <property name="bottomMargin"><number>6</number></property>
+    <property name="spacing">
+     <number>0</number>
+    </property>
+    <property name="leftMargin">
+     <number>6</number>
+    </property>
+    <property name="topMargin">
+     <number>6</number>
+    </property>
+    <property name="rightMargin">
+     <number>6</number>
+    </property>
+    <property name="bottomMargin">
+     <number>6</number>
+    </property>
     <item>
-     <widget class="QWidget" name="titleBar">
-      <property name="minimumSize"><size><width>0</width><height>42</height></size></property>
-      <property name="maximumSize"><size><width>16777215</width><height>42</height></size></property>
-      <layout class="QHBoxLayout" name="titleLayout">
-       <property name="spacing"><number>0</number></property>
-       <property name="leftMargin"><number>10</number></property>
-       <property name="topMargin"><number>0</number></property>
-       <property name="rightMargin"><number>0</number></property>
-       <property name="bottomMargin"><number>0</number></property>
-       <item>
-        <widget class="QLabel" name="titleLabel">
-         <property name="text"><string>Malwhipper</string></property>
-        </widget>
-       </item>
-       <item>
-        <spacer name="titleSpacer">
-         <property name="orientation"><enum>Qt::Horizontal</enum></property>
-         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
-        </spacer>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnMinimize">
-         <property name="minimumSize"><size><width>46</width><height>42</height></size></property>
-         <property name="maximumSize"><size><width>46</width><height>42</height></size></property>
-         <property name="text"><string>−</string></property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnMaximize">
-         <property name="minimumSize"><size><width>46</width><height>42</height></size></property>
-         <property name="maximumSize"><size><width>46</width><height>42</height></size></property>
-         <property name="text"><string>□</string></property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnClose">
-         <property name="minimumSize"><size><width>46</width><height>42</height></size></property>
-         <property name="maximumSize"><size><width>46</width><height>42</height></size></property>
-         <property name="text"><string>✕</string></property>
-        </widget>
-       </item>
-      </layout>
-     </widget>
+     <layout class="QHBoxLayout" name="titleLayout">
+      <property name="spacing">
+       <number>0</number>
+      </property>
+      <property name="leftMargin">
+       <number>10</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="titleLabel">
+        <property name="text">
+         <string>Malwhipper</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="titleSpacer">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnMinimize">
+        <property name="minimumSize">
+         <size>
+          <width>46</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>46</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>−</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnMaximize">
+        <property name="minimumSize">
+         <size>
+          <width>46</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>46</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>□</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnClose">
+        <property name="minimumSize">
+         <size>
+          <width>46</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>46</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>✕</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
     </item>
     <item>
-     <widget class="QWidget" name="contentWidget">
-      <layout class="QVBoxLayout" name="contentLayout">
-       <property name="spacing"><number>12</number></property>
-       <property name="leftMargin"><number>10</number></property>
-       <property name="topMargin"><number>10</number></property>
-       <property name="rightMargin"><number>10</number></property>
-       <property name="bottomMargin"><number>10</number></property>
-       <item>
-        <layout class="QHBoxLayout" name="modeLayout">
-         <property name="spacing"><number>24</number></property>
-         <item>
-          <widget class="QRadioButton" name="onlineScan">
-           <property name="text"><string>Онлайн сканирование</string></property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QRadioButton" name="offlineScan">
-           <property name="text"><string>Оффлайн сканирование</string></property>
-          </widget>
-         </item>
-         <item>
-          <spacer name="modeSpacer">
-           <property name="orientation"><enum>Qt::Horizontal</enum></property>
-           <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
-          </spacer>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="buttonLayout">
-         <property name="spacing"><number>12</number></property>
-         <item>
-          <widget class="QPushButton" name="btnSelectFile">
-           <property name="minimumSize"><size><width>0</width><height>38</height></size></property>
-           <property name="text"><string>Выбрать файл</string></property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="btnScan">
-           <property name="minimumSize"><size><width>0</width><height>38</height></size></property>
-           <property name="text"><string>Сканировать систему</string></property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <widget class="QTextBrowser" name="textLog">
-         <property name="minimumSize"><size><width>0</width><height>150</height></size></property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-           <horstretch>0</horstretch><verstretch>2</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="DropArea" name="dropArea">
-         <property name="minimumSize"><size><width>0</width><height>120</height></size></property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-           <horstretch>0</horstretch><verstretch>1</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QProgressBar" name="progressBar">
-         <property name="minimumSize"><size><width>0</width><height>26</height></size></property>
-         <property name="value"><number>0</number></property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="btnStop">
-         <property name="minimumSize"><size><width>0</width><height>38</height></size></property>
-         <property name="text"><string>Остановить сканирование</string></property>
-        </widget>
-       </item>
-      </layout>
-     </widget>
+     <layout class="QVBoxLayout" name="contentLayout">
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <property name="leftMargin">
+       <number>10</number>
+      </property>
+      <property name="topMargin">
+       <number>10</number>
+      </property>
+      <property name="rightMargin">
+       <number>10</number>
+      </property>
+      <property name="bottomMargin">
+       <number>10</number>
+      </property>
+      <item>
+       <layout class="QHBoxLayout" name="modeLayout">
+        <property name="spacing">
+         <number>24</number>
+        </property>
+        <item>
+         <widget class="QRadioButton" name="onlineScan">
+          <property name="text">
+           <string>Онлайн сканирование</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QRadioButton" name="offlineScan">
+          <property name="text">
+           <string>Оффлайн сканирование</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="modeSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="buttonLayout">
+        <property name="spacing">
+         <number>12</number>
+        </property>
+        <item>
+         <widget class="QPushButton" name="btnSelectFile">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>38</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Выбрать файл</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnTriage">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>38</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Анализ файла</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnScan">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>38</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Сканировать систему</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QTextBrowser" name="textLog">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+          <horstretch>0</horstretch>
+          <verstretch>2</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>150</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="DropArea" name="dropArea">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+          <horstretch>0</horstretch>
+          <verstretch>1</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>120</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QProgressBar" name="progressBar">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>26</height>
+         </size>
+        </property>
+        <property name="value">
+         <number>0</number>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnStop">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>38</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>Остановить сканирование</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
     </item>
    </layout>
   </widget>

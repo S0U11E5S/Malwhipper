@@ -18,6 +18,9 @@ set(PROJECT_SOURCES
         mainwindow.h
         mainwindow.ui
         droparea.h droparea.cpp
+        optimusscan.h optimusscan.cpp
+        triage.h triage.cpp
+        triagedialog.h triagedialog.cpp
 )
 
 if(WIN32)
@@ -28,12 +31,11 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(Malwhipper
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
-        optimusscan.h optimusscan.cpp
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET Malwhipper APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
 #                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
+# For more information, see: https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
 else()
     if(ANDROID)
         add_library(Malwhipper SHARED
@@ -56,17 +58,28 @@ if(WIN32)
     target_include_directories(Malwhipper PRIVATE "C:/vcpkg/vcpkg/installed/x64-windows/include")
     target_link_directories(Malwhipper PRIVATE "C:/vcpkg/vcpkg/installed/x64-windows/lib")
     target_link_libraries(Malwhipper PRIVATE clamav)
-else()
+endif()
+# >>> TRIAGE: исправлено — Q_OS_LINUX/Q_OS_MAC это C++-макросы, в CMake они
+# всегда ложны, из-за чего линковка ClamAV под Linux/macOS не включалась.
+# Используются нормальные платформенные проверки CMake.
+if(APPLE)
+    find_path(CLAMAV_INCLUDE_DIR NAMES clamav.h PATHS /opt/homebrew/include /usr/local/include PATH_SUFFIXES clamav)
+    find_library(CLAMAV_LIBRARY NAMES clamav PATHS /opt/homebrew/lib /usr/local/lib)
+    find_package(OpenSSL REQUIRED)
+    target_include_directories(Malwhipper PRIVATE ${OPENSSL_INCLUDE_DIR})
+    execute_process( COMMAND brew --prefix openssl@3 OUTPUT_VARIABLE OPENSSL_HOMEBREW_PREFIX OUTPUT_STRIP_TRAILING_WHITESPACE )
+    target_include_directories(Malwhipper PRIVATE "${OPENSSL_HOMEBREW_PREFIX}/include")
+    target_include_directories(Malwhipper PRIVATE ${CLAMAV_INCLUDE_DIR})
+    target_link_libraries(Malwhipper PRIVATE ${CLAMAV_LIBRARY} OpenSSL::SSL OpenSSL::Crypto)
+endif()
+if(UNIX AND NOT APPLE)
     find_package(PkgConfig REQUIRED)
-    pkg_check_modules(CLAMAV REQUIRED clamav)
+    pkg_check_modules(CLAMAV REQUIRED libclamav)
     target_include_directories(Malwhipper PRIVATE ${CLAMAV_INCLUDE_DIRS})
     target_link_directories(Malwhipper PRIVATE ${CLAMAV_LIBRARY_DIRS})
     target_link_libraries(Malwhipper PRIVATE ${CLAMAV_LIBRARIES})
 endif()
 
-# Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
-# If you are developing for iOS or macOS you should consider setting an
-# explicit, fixed bundle identifier manually though.
 if(${QT_VERSION} VERSION_LESS 6.1.0)
   set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.Malwhipper)
 endif()
@@ -84,6 +97,12 @@ install(TARGETS Malwhipper
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+# >>> TRIAGE: консольная утилита массового построения паспортов
+# (используется для метрик в пояснительной записке)
+add_executable(triage_cli tools/triage_cli.cpp triage.h triage.cpp)
+target_include_directories(triage_cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(triage_cli PRIVATE Qt${QT_VERSION_MAJOR}::Core)
 
 if(QT_VERSION_MAJOR EQUAL 6)
     qt_finalize_executable(Malwhipper)

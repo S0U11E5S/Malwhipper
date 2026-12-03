@@ -34,6 +34,7 @@ signals:
     void progressChanged(int current, int total);
     void logMsg(const QString &message, const QString &color);
     void finished(int totalFiles, int virusesFound, const QStringList &infectedFiles);
+    void infectedFound(const QString &filePath, const QString &virname);
 
 private:
     struct cl_engine *engine = nullptr;
@@ -58,7 +59,7 @@ class ScanTask : public QRunnable
 public:
     ScanTask(const QString &filePath, struct cl_engine *engine, OptimusScan *manager)
         : pathF(filePath), engine(engine), manager(manager)
-        { setAutoDelete(true); }
+    { setAutoDelete(true); }
 
     void run() override {
         if (manager->isStopRequested()) {
@@ -76,7 +77,7 @@ public:
         QString nativePath = QDir::toNativeSeparators(pathF);
         QByteArray encodedPath = QFile::encodeName(nativePath);
 
-        int ret = cl_scanfile(encodedPath.constData(), &virname, &scanned, engine, &options);
+        cl_error_t ret = cl_scanfile(encodedPath.constData(), &virname, &scanned, engine, &options);
         QString vir = virname ? QString::fromUtf8(virname) : QString();
         QMetaObject::invokeMethod(manager, "sequenceRes", Qt::QueuedConnection, Q_ARG(QString, pathF), Q_ARG(int, ret), Q_ARG(QString, vir));
     }

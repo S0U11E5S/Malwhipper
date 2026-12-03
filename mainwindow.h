@@ -25,6 +25,7 @@
 #include <QWindow>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QMap>
 #include <clamav.h>
 
 QT_BEGIN_NAMESPACE
@@ -51,6 +52,7 @@ protected:
 
 private slots:
     void on_btnSelectFile_clicked();
+    void on_btnTriage_clicked();
     void on_btnScan_clicked();
     void on_btnStop_clicked();
     void on_btnMinimize_clicked();
@@ -76,6 +78,8 @@ private:
     void clamStart(const QStringList &paths, bool isSystemScan);
     bool ongoingOnlineScan = false;
 
+    QMap<QString, QString> infectedVerdicts;
+
     QPixmap bgPixmap;
     bool dragging = false;
     QPoint dragPos;
@@ -94,6 +98,7 @@ private:
     void installClamAV();
     void updateClamAVDefinitions();
     QStringList installCommandForDistro();
+    QString privilegedProgram() const;
 };
 
 #endif // MAINWINDOW_H

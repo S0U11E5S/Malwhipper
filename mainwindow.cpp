@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
 #include "optimusscan.h"
+#include "triagedialog.h" // >>> TRIAGE: диалог «паспорта файла»
 #include <QApplication>
 #include <QCoreApplication>
 
@@ -66,6 +67,7 @@ MainWindow::MainWindow(QWidget *parent)
     clamThread->start();
 
     connect(ui->dropArea, &DropArea::fileDropped, this, &MainWindow::filedrop);
+    connect(clamper, &OptimusScan::infectedFound, this, [this](const QString &filePath, const QString &virname) { infectedVerdicts.insert(filePath, virname); });
 }
 
 MainWindow::~MainWindow()
@@ -78,7 +80,11 @@ MainWindow::~MainWindow()
 void MainWindow::loadBackground()
 {
     const QString appDir = QCoreApplication::applicationDirPath();
+#ifdef Q_OS_LINUX
+    const QString bgIsAt = appDir + "/../malback.png";
+#else
     const QString bgIsAt = appDir + "/../../malback.png";
+#endif
     QPixmap pm(bgIsAt);
     bgPixmap = pm;
 }
@@ -326,9 +332,9 @@ void MainWindow::ensureClamAV()
         this,
         "ClamAV не готов к работе",
         reason + "\n\n"
-        "Для оффлайн-сканирования нужен установленный ClamAV с базами.\n\n"
-        "Установить/обновить ClamAV сейчас?\n"
-        "(потребуется пароль администратора)",
+                 "Для оффлайн-сканирования нужен установленный ClamAV с базами.\n\n"
+                 "Установить/обновить ClamAV сейчас?\n"
+                 "(потребуется пароль администратора)",
         QMessageBox::Yes | QMessageBox::No);
 
     if (answer != QMessageBox::Yes) return;
@@ -340,9 +346,7 @@ void MainWindow::installClamAV()
 {
     QStringList pkgCmd = installCommandForDistro();
     if (pkgCmd.isEmpty()) {
-        QMessageBox::warning(this, "Ошибка",
-            "Не удалось определить пакетный менеджер вашего дистрибутива.\n"
-            "Установите ClamAV вручную (пакет: clamav).");
+        QMessageBox::warning(this, "Ошибка", "Не удалось определить пакетный менеджер вашего дистрибутива.\n" "Установите ClamAV вручную (пакет: clamav).");
         return;
     }
     QString program = "pkexec";
@@ -355,9 +359,7 @@ void MainWindow::installClamAV()
     connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError err) {
         if (err == QProcess::FailedToStart) {
             proc->deleteLater();
-            QMessageBox::warning(this, "pkexec не найден",
-                "Утилита pkexec недоступна. Установите ClamAV вручную, например:\n"
-                "sudo apt install clamav clamav-freshclam");
+            QMessageBox::warning(this, "pkexec не найден", "Утилита pkexec недоступна. Установите ClamAV вручную, например:\n" "sudo apt install clamav clamav-freshclam");
         }
     });
 
@@ -365,8 +367,7 @@ void MainWindow::installClamAV()
         QByteArray out = proc->readAll();
         proc->deleteLater();
         if (status != QProcess::NormalExit || code != 0) {
-            threadLog(QString("Установка ClamAV не удалась (код %1). "
-                "Проверьте подключение к интернету и права доступа.").arg(code), "#FF8C00");
+            threadLog(QString("Установка ClamAV не удалась (код %1). " "Проверьте подключение к интернету и права доступа.").arg(code), "#FF8C00");
             return;
         }
 
@@ -404,6 +405,7 @@ void MainWindow::updateClamAVDefinitions()
 void MainWindow::clamStart(const QStringList &paths, bool isSystemScan)
 {
     if (ongoingScan) return;
+    infectedVerdicts.clear();
     theBrakes(false);
     QMetaObject::invokeMethod(clamper, "startScan", Qt::QueuedConnection, Q_ARG(QStringList, paths), Q_ARG(bool, isSystemScan));
 }
@@ -439,6 +441,19 @@ void MainWindow::on_btnSelectFile_clicked()
     }
 }
 
+void MainWindow::on_btnTriage_clicked()
+{
+    if (ongoingScan) return;
+
+    const QString path = QFileDialog::getOpenFileName(this, "Выберите файл для анализа");
+    if (path.isEmpty()) return;
+
+    threadLog("Статический анализ: " + path, "#2A82DA");
+    auto *dlg = new TriageDialog(QStringList{ path }, QMap<QString, QString>(), this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->show();
+}
+
 void MainWindow::on_btnScan_clicked()
 {
     if (ongoingScan) return;
@@ -446,9 +461,7 @@ void MainWindow::on_btnScan_clicked()
 
     theBrakes(true);
 
-    if (QMessageBox::question(this, "Сканирование системы", "Проверить всю систему? Это может занять длительное время.",
-        QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
-
+    if (QMessageBox::question(this, "Сканирование системы", "Проверить всю систему? Это может занять длительное время.", QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
     QStringList drives;
     for (const QFileInfo &drive : QDir::drives()) { if (drive.isReadable()) drives.append(drive.absoluteFilePath()); }
     clamStart(drives, true);
@@ -488,6 +501,20 @@ void MainWindow::progressLanding(int totalFiles, int viruses, const QStringList 
         threadLog(QString("ОБНАРУЖЕНО ВИРУСОВ: %1! Проверено файлов: %2.").arg(viruses).arg(totalFiles), "#C62828");
         threadLog("Список опасных файлов:", "#C62828");
         for (const QString &file : oddFiles) { threadLog(QString("  - %1").arg(file), "#C62828"); }
+
+        if (!infectedVerdicts.isEmpty()) {
+            const int kMaxPassports = 30;
+            QStringList paths = infectedVerdicts.keys();
+            const bool capped = paths.size() > kMaxPassports;
+            if (capped) { paths = paths.mid(0, kMaxPassports); }
+
+            const QString question = QString("Построить паспорта риска для %1 обнаруженного(ых) файла(ов)?%2").arg(paths.size()).arg(capped ? QStringLiteral("\n(будут проанализированы первые 30)") : QString());
+            if (QMessageBox::question(this, "Паспорта риска", question, QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
+                auto *dlg = new TriageDialog(paths, infectedVerdicts, this);
+                dlg->setAttribute(Qt::WA_DeleteOnClose);
+                dlg->show();
+            }
+        }
     }
 }
 
@@ -539,6 +566,7 @@ void MainWindow::theBrakes(bool stop)
     ongoingScan = !stop;
     ui->progressBar->setVisible(!stop);
     ui->btnSelectFile->setEnabled(stop);
+    ui->btnTriage->setEnabled(stop); // >>> TRIAGE
     ui->dropArea->setEnabled(stop);
     ui->btnStop->setEnabled(!stop);
     ui->btnStop->setVisible(!stop);

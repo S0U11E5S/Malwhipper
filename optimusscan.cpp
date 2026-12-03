@@ -60,10 +60,10 @@ void OptimusScan::startScan(const QStringList &paths, bool isSystemScan)
     emit logMsg("Подсчет файлов...", "#FF8C00");
     emit progressChanged(0, 0);
     static const QStringList excluded = {
-        #ifdef Q_OS_WIN
-            "C:/Windows/WinSxS", "C:/Windows/System32", "C:/Windows/SysWOW64", "C:/ProgramData/Microsoft", "/.git/", "/node_modules/", "/AppData/Local/Temp/",
-        #endif
-            "/proc", "/sys", "/dev", "/run", "/snap", "/.git/", "/node_modules/", "/AppData/Local/Temp/", "/tmp/"
+#ifdef Q_OS_WIN
+        "C:/Windows/WinSxS", "C:/Windows/System32", "C:/Windows/SysWOW64", "C:/ProgramData/Microsoft", "/.git/", "/node_modules/", "/AppData/Local/Temp/",
+#endif
+        "/proc", "/sys", "/dev", "/run", "/snap", "/.git/", "/node_modules/", "/AppData/Local/Temp/", "/tmp/"
     };
 
 
@@ -143,6 +143,7 @@ void OptimusScan::sequenceRes(const QString &filePath, int ret, const QString &v
 
         if (ret == CL_VIRUS) {
             virFound++;
+            emit infectedFound(filePath, virname);
             QString shortName = QFileInfo(filePath).fileName();
             QString reportEntry = QString("%1 (Угроза: %2)").arg(shortName, virname);
             oddFiles.append(reportEntry);
