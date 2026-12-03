@@ -1,0 +1,82 @@
+name: Build macOS
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    env:
+      BUILD_TYPE: Release
+      APP_NAME: Malwhipper
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.1'
+          host: 'mac'
+          arch: 'clang_64'
+          cache: true
+
+      - name: Install ClamAV and OpenSSL via Homebrew
+        run: |
+          brew unlink openssl@4 || true
+          brew install clamav openssl@3 pkg-config
+
+      - name: Set OpenSSL Environment Variables
+        run: |
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> $GITHUB_ENV
+          echo "CXXFLAGS=-I$(brew --prefix openssl@3)/include" >> $GITHUB_ENV
+          echo "LDFLAGS=-L$(brew --prefix openssl@3)/lib" >> $GITHUB_ENV
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build -G "Ninja" \
+            -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix openssl@3)"
+
+      - name: Build project
+        run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel
+
+      - name: Deploy Qt Frameworks (macdeployqt)
+        run: |
+          # Путь к macdeployqt после установки Qt через install-qt-action
+          macdeployqt "build/${APP_NAME}.app" -verbose=2
+      - name: Bundle ClamAV Libraries
+        run: |
+          # Копируем все .dylib от ClamAV в бандл
+          mkdir -p "build/${APP_NAME}.app/Contents/Frameworks"
+          # Пути для Homebrew на macOS-раннере (обычно Intel: /usr/local)
+          CLAMAV_LIB_DIR=$(brew --prefix clamav)/lib
+          cp "$CLAMAV_LIB_DIR"/*.dylib "build/${APP_NAME}.app/Contents/Frameworks/" || true
+          
+          # Автоматически исправляем пути к библиотекам
+          APP_BIN="build/${APP_NAME}.app/Contents/MacOS/${APP_NAME}"
+          # Добавляем rpath, чтобы загрузчик искал библиотеки в папке Frameworks
+          install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_BIN" || true
+          
+          # Для каждой скопированной библиотеки меняем её install_name на @rpath
+          for lib in "build/${APP_NAME}.app/Contents/Frameworks/"*.dylib; do
+            if [ -f "$lib" ]; then
+              libname=$(basename "$lib")
+              install_name_tool -change "$CLAMAV_LIB_DIR/$libname" "@rpath/$libname" "$APP_BIN" || true
+              # Также исправляем зависимости внутри самих библиотек
+              install_name_tool -id "@rpath/$libname" "$lib" || true
+            fi
+          done
+      - name: Create DMG
+        run: |
+          hdiutil create -volname "${APP_NAME}" \
+            -srcfolder "build/${APP_NAME}.app" \
+            -ov -format UDZO "${APP_NAME}-macos.dmg"
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-macos
+          path: ${{ env.APP_NAME }}-macos.dmg
