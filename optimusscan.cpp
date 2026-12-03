@@ -29,7 +29,7 @@ bool OptimusScan::initClamAV()
 
     const char *dbDir = cl_retdbdir();
     unsigned int sigs = 0;
-    int ret = cl_load(dbDir, engine, &sigs, CL_DB_STDOPT);
+    cl_error_t ret = cl_load(dbDir, engine, &sigs, CL_DB_STDOPT);
 
     if (ret != CL_SUCCESS) { emit logMsg(QString("Не удалось загрузить базы данных. Ошибка: %1").arg(QString::fromUtf8(cl_strerror(ret))), "#FF8C00"); }
     if (cl_engine_compile(engine) != CL_SUCCESS) {

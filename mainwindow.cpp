@@ -1,7 +1,7 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
 #include "optimusscan.h"
-#include "triagedialog.h" // >>> TRIAGE: диалог «паспорта файла»
+#include "triagedialog.h"
 #include <QApplication>
 #include <QCoreApplication>
 
